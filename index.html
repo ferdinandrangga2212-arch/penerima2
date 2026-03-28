@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TARGET_SYSTEM // FIRE_EAGLE</title>
+    <style>
+        body { background: #000; color: #f00; font-family: 'Courier New', monospace; margin: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; height: 100vh; }
+        #glitch { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: url('https://i.ibb.co/vz6mD5s/glitch.gif') center/cover; z-index: 100; opacity: 0.8; }
+        #video-feed { position: fixed; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: none; z-index: 50; }
+        #msg-popup { position: fixed; top: 20px; background: rgba(255,0,0,0.9); color: #fff; padding: 15px; border: 2px solid #fff; display: none; z-index: 200; width: 80%; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <div id="status">WAITING_FOR_SIGNAL...</div>
+    <div id="glitch"></div>
+    <div id="msg-popup"></div>
+    <video id="video-feed" autoplay playsinline></video>
+    <audio id="audio-player" loop src="o.mp3"></audio>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <script>
+        const firebaseConfig = {  
+            apiKey: "AIzaSyCogQ9FOG_p9N52O-2vLObWDBXyjQgDVcE",
+            authDomain: "phantom-glitch-project.firebaseapp.com",
+            databaseURL: "https://phantom-glitch-project-default-rtdb.firebaseio.com",
+            projectId: "phantom-glitch-project",
+            storageBucket: "phantom-glitch-project.firebasestorage.app",
+            messagingSenderId: "475198183760",
+            appId: "1:475198183760:web:f73e3cf7e3b471baa97455"
+        }; 
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // Update Info Device ke Firebase
+        async function sendStatus() {
+            const bat = await navigator.getBattery();
+            const update = () => {
+                db.ref('target/info').set({
+                    deviceName: navigator.platform + " (" + (navigator.userAgent.includes("Android") ? "Android" : "iOS") + ")",
+                    battery: bat.level
+                });
+            };
+            update();
+            bat.onlevelchange = update;
+        }
+        sendStatus();
+
+        // Listeners
+        const audio = document.getElementById('audio-player');
+        const video = document.getElementById('video-feed');
+
+        db.ref('system/error').on('value', snap => {
+            document.getElementById('glitch').style.display = snap.val() ? 'block' : 'none';
+        });
+
+        db.ref('system/audio').on('value', snap => {
+            snap.val() ? audio.play() : audio.pause();
+        });
+
+        db.ref('system/volume').on('value', snap => {
+            audio.volume = snap.val() || 0.5;
+        });
+
+        db.ref('system/chat').on('value', snap => {
+            const val = snap.val();
+            if(val) {
+                const pop = document.getElementById('msg-popup');
+                pop.innerText = val.text;
+                pop.style.display = 'block';
+                setTimeout(() => pop.style.display = 'none', 4000);
+            }
+        });
+
+        db.ref('system/command').on('value', snap => {
+            const cmd = snap.val();
+            if(!cmd) return;
+            if(cmd.type === 'vibrate') navigator.vibrate([400, 200, 400]);
+            if(cmd.type === 'camera') {
+                navigator.mediaDevices.getUserMedia({video: true}).then(s => {
+                    video.srcObject = s;
+                    video.style.display = 'block';
+                });
+            }
+            if(cmd.type === 'stop-camera') {
+                if(video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
+                video.style.display = 'none';
+            }
+        });
+
+        window.onclick = () => { document.getElementById('status').innerText = "SYSTEM_LINKED"; };
+    </script>
+</body>
+</html>
